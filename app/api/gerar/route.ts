@@ -29,6 +29,12 @@ export async function POST(request: Request) {
         { status: 504 },
       );
     }
+    if (erro instanceof APIError && erro.status === 503) {
+      return Response.json(
+        { erro: "A IA está sobrecarregada agora. Tente de novo ou use o exemplo." },
+        { status: 503 },
+      );
+    }
     if (erro instanceof APIError && erro.status === 429) {
       return Response.json({ erro: "Muitas requisições, aguarde um pouco" }, { status: 429 });
     }

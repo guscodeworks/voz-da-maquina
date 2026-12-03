@@ -1,7 +1,8 @@
 import OpenAI from "openai";
 
-// Conexão com a IA da NVIDIA (API compatível com a da OpenAI).
-// A chave e o modelo vêm do .env.local, que nunca vai para o GitHub.
+// Conexão com a IA por qualquer provedor compatível com a API da OpenAI
+// (NVIDIA, Gemini, etc.). URL, chave e modelo vêm do .env.local, que nunca vai para o GitHub:
+// IA_BASE_URL, IA_API_KEY e IA_MODEL. Sem eles, usa NVIDIA_API_KEY, NVIDIA_MODEL e a URL da NVIDIA.
 // Este arquivo deve ser usado só no servidor (rotas e Server Components).
 
 // Ícones que o front sabe mostrar junto do texto de cada passo.
@@ -53,19 +54,22 @@ Regras:
 {"titulo": "string", "passos": [{"texto": "string", "alerta": true, "icone": "epi", "fonte": 1}], "faltas": ["string"]}`;
 
 export async function gerarPassos(texto: string): Promise<Manual> {
-  const apiKey = process.env.NVIDIA_API_KEY;
-  const modelo = process.env.NVIDIA_MODEL;
+  const baseURL = process.env.IA_BASE_URL || NVIDIA_BASE_URL;
+  const apiKey = process.env.IA_API_KEY || process.env.NVIDIA_API_KEY;
+  const modelo = process.env.IA_MODEL || process.env.NVIDIA_MODEL;
 
-  if (!apiKey) throw new Error("Falta NVIDIA_API_KEY no .env.local");
-  if (!modelo) throw new Error("Falta NVIDIA_MODEL no .env.local");
+  if (!apiKey) throw new Error("Falta IA_API_KEY no .env.local");
+  if (!modelo) throw new Error("Falta IA_MODEL no .env.local");
   if (!texto || !texto.trim()) throw new Error("O texto do manual está vazio");
 
   // Criado aqui dentro para que o "npm run build" não exija a chave.
-  const cliente = new OpenAI({ apiKey, baseURL: NVIDIA_BASE_URL, timeout: 90_000, maxRetries: 0 });
+  const cliente = new OpenAI({ apiKey, baseURL, timeout: 90_000, maxRetries: 0 });
 
-  // chat_template_kwargs é um extra da NVIDIA (não existe nos tipos da OpenAI):
+  // chat_template_kwargs é um extra só da NVIDIA (não existe nos tipos da OpenAI):
   // desliga o "pensamento" do modelo, que gasta o espaço da resposta.
-  const extras = { chat_template_kwargs: { enable_thinking: false } };
+  // Outros provedores podem recusar o campo, então só vai para a NVIDIA.
+  const ehNvidia = new URL(baseURL).hostname.endsWith("nvidia.com");
+  const extras = ehNvidia ? { chat_template_kwargs: { enable_thinking: false } } : {};
 
   const resposta = await cliente.chat.completions.create({
     ...extras,
