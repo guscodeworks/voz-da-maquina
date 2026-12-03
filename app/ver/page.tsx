@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { decompressFromEncodedURIComponent } from "lz-string";
 import { Logo } from "@/components/Logo";
 import { DESENHO_POR_ICONE, IconeOnda, IconePasso, Svg, listras } from "@/components/Icones";
@@ -61,15 +61,21 @@ export default function Ver() {
     setConcluido(false);
   }, [instrucao]);
 
+  // Cada passo começa do topo da área que rola.
+  const rolagem = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    window.scrollTo(0, 0);
+    rolagem.current?.scrollTo(0, 0);
   }, [indice]);
 
   const total = instrucao?.passos.length ?? 0;
   const ultimo = indice >= total - 1;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-superficie">
+    <div
+      className={`flex flex-col bg-superficie pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] ${
+        passo && !concluido ? "h-dvh" : "min-h-dvh"
+      }`}
+    >
       <header className="relative flex h-14 shrink-0 items-center bg-grafite px-4 text-white">
         <div className="origin-left scale-90">
           <Logo />
@@ -109,11 +115,11 @@ export default function Ver() {
         </main>
       ) : (
         passo && (
-          <main className="flex flex-1 flex-col">
+          <main className="flex min-h-0 flex-1 flex-col">
             <div aria-hidden="true" className={`h-5 shrink-0 ${passo.alerta ? listras : ""}`} />
-            <div className="flex flex-1 flex-col gap-6 px-5 pb-6 pt-4">
-              <div className="flex flex-col gap-1">
-                <p className="text-lg font-semibold text-texto-suave">{instrucao.titulo}</p>
+            <div ref={rolagem} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-2">
+              <div className="flex shrink-0 flex-col gap-1">
+                <p className="break-words text-lg font-semibold text-texto-suave">{instrucao.titulo}</p>
                 <p className="text-xl font-semibold" aria-live="polite">
                   Passo {indice + 1} de {total}
                 </p>
@@ -125,13 +131,13 @@ export default function Ver() {
                 </div>
               </div>
 
-              <div className="flex flex-col items-center gap-6 py-2">
+              <div className="flex shrink-0 flex-col items-center gap-3">
                 <span
-                  className={`grid h-32 w-32 place-items-center rounded-xl ${
+                  className={`grid h-14 w-14 place-items-center rounded-md ${
                     passo.alerta ? "bg-sinal text-texto-sinal" : "bg-fundo"
                   }`}
                 >
-                  <IconePasso icone={passo.icone} className="h-18 w-18" />
+                  <IconePasso icone={passo.icone} className="h-8 w-8" />
                 </span>
                 {passo.alerta && (
                   <p className="flex items-center gap-2 text-xl font-semibold">
@@ -139,55 +145,55 @@ export default function Ver() {
                     Atenção
                   </p>
                 )}
-                <h1 className="text-center text-[28px] font-extrabold leading-snug tracking-[-0.02em]">{passo.texto}</h1>
+                <h1 className="w-full break-words text-center text-[28px] font-bold leading-snug tracking-[-0.02em]">{passo.texto}</h1>
               </div>
+            </div>
 
-              <div className="mt-auto flex flex-col gap-3">
+            <div className="flex shrink-0 flex-col gap-3 border-t border-borda px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+              <button
+                type="button"
+                onClick={ouvir}
+                disabled={audio === "carregando"}
+                aria-busy={audio === "carregando"}
+                className="inline-flex min-h-20 w-full items-center justify-center gap-3 rounded-md bg-sinal text-2xl font-semibold text-texto-sinal disabled:cursor-wait disabled:opacity-70"
+              >
+                <IconeOnda className="h-8 w-8" animando={audio === "tocando"} />
+                {audio === "carregando" ? "Carregando…" : audio === "tocando" ? "Parar" : "Ouvir"}
+              </button>
+              {avisoAudio && (
+                <p role="status" className="text-center text-lg">
+                  {avisoAudio}
+                </p>
+              )}
+              <div className="flex gap-3">
                 <button
                   type="button"
-                  onClick={ouvir}
-                  disabled={audio === "carregando"}
-                  aria-busy={audio === "carregando"}
-                  className="inline-flex min-h-20 w-full items-center justify-center gap-3 rounded-md bg-sinal text-2xl font-semibold text-texto-sinal disabled:cursor-wait disabled:opacity-70"
+                  onClick={() => setIndice((i) => Math.max(0, i - 1))}
+                  disabled={indice === 0}
+                  className={`${BOTAO_NAV} border-2 border-grafite bg-superficie`}
                 >
-                  <IconeOnda className="h-8 w-8" animando={audio === "tocando"} />
-                  {audio === "carregando" ? "Carregando…" : audio === "tocando" ? "Parar" : "Ouvir"}
+                  <Svg className="h-6 w-6">
+                    <path d="M19 12H5M11 6l-6 6 6 6" />
+                  </Svg>
+                  Anterior
                 </button>
-                {avisoAudio && (
-                  <p role="status" className="text-center text-lg">
-                    {avisoAudio}
-                  </p>
-                )}
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setIndice((i) => Math.max(0, i - 1))}
-                    disabled={indice === 0}
-                    className={`${BOTAO_NAV} border-2 border-grafite bg-superficie`}
-                  >
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (ultimo) {
+                      pararAudio();
+                      setConcluido(true);
+                    } else setIndice((i) => i + 1);
+                  }}
+                  className={`${BOTAO_NAV} bg-grafite text-white hover:bg-black`}
+                >
+                  {ultimo ? "Concluído" : "Próximo"}
+                  {!ultimo && (
                     <Svg className="h-6 w-6">
-                      <path d="M19 12H5M11 6l-6 6 6 6" />
+                      <path d="M5 12h14M13 6l6 6-6 6" />
                     </Svg>
-                    Anterior
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (ultimo) {
-                        pararAudio();
-                        setConcluido(true);
-                      } else setIndice((i) => i + 1);
-                    }}
-                    className={`${BOTAO_NAV} bg-grafite text-white hover:bg-black`}
-                  >
-                    {ultimo ? "Concluído" : "Próximo"}
-                    {!ultimo && (
-                      <Svg className="h-6 w-6">
-                        <path d="M5 12h14M13 6l6 6-6 6" />
-                      </Svg>
-                    )}
-                  </button>
-                </div>
+                  )}
+                </button>
               </div>
             </div>
           </main>
