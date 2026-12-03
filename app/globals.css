@@ -1,23 +1,29 @@
 @import "tailwindcss";
 
 /*
- * Identidade visual — Voz da Máquina
- * Regra 60-30-10: fundo/superfície (60), marca (30), destaque (10).
- * - marca-clara (#2A9D8F) tem contraste ~3.2:1 no fundo: use só em
- *   bordas, ícones decorativos e fundos de hover — nunca em texto.
- * - destaque (#F4C04E) é exclusivo de alertas de segurança e sempre
- *   leva texto escuro (text-texto, ~7.3:1).
+ * Identidade visual — Voz da Máquina (chão de fábrica)
+ * Regra 60-30-10:
+ * - 60%: fundo (#F4F2EE) e superficie (#FFFFFF).
+ * - 30%: grafite (#23272B) — texto, topo da página e botões principais.
+ * - 10%: sinal (#F9A900) — SÓ no botão Ouvir, faixas e selos de segurança
+ *   e detalhes da logo. Sempre como preenchimento, com texto-sinal
+ *   (#1C1F22, 8.4:1). Nunca como texto ou borda sobre fundo claro.
+ * Contrastes: grafite/fundo 13.4:1 · texto-suave/fundo 5.6:1 ·
+ * texto-suave/borda 4.7:1 · branco/grafite 15:1.
+ * Cantos: 4px (rounded) a 6px (rounded-md).
  */
 @theme {
-  --color-fundo: #f6fbfa;
+  --color-fundo: #f4f2ee;
   --color-superficie: #ffffff;
-  --color-marca: #1f7a70;
-  --color-marca-clara: #2a9d8f;
-  --color-destaque: #f4c04e;
-  --color-texto: #1e3a37;
-  --color-texto-suave: #4a6662;
+  --color-grafite: #23272b;
+  --color-sinal: #f9a900;
+  --color-texto: #23272b;
+  --color-texto-suave: #5b6168;
+  --color-texto-sinal: #1c1f22;
+  --color-borda: #e2ded6;
 
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-barlow-condensed), var(--font-barlow), ui-sans-serif, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
@@ -27,7 +33,7 @@
   }
 
   :focus-visible {
-    outline: 3px solid var(--color-marca);
+    outline: 3px solid var(--color-grafite);
     outline-offset: 2px;
   }
 }

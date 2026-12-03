@@ -1,14 +1,41 @@
 "use client";
 
-import Image from "next/image";
+import { Logo } from "@/components/Logo";
 import { useState } from "react";
 import { instrucaoExemplo, manualExemplo } from "./_dados/exemplo";
 import type { Icone, Instrucao, Passo } from "./_dados/tipos";
 
 type Estado = "vazio" | "carregado" | "gerado";
 
+const BOTAO_PRIMARIO =
+  "min-h-11 rounded-md bg-grafite px-4 text-sm font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-borda disabled:text-texto-suave";
+const BOTAO_SECUNDARIO =
+  "min-h-11 rounded-md border border-borda bg-superficie px-4 text-sm font-semibold transition-colors hover:bg-fundo disabled:cursor-not-allowed disabled:opacity-50";
+
+const PLACEHOLDER_MANUAL = `7.3.1 Antes de qualquer intervenção de manutenção, ajuste ou limpeza, o operador deverá proceder à desenergização completa do equipamento…
+7.3.2 Posicionar a chave seccionadora geral (Q1) em 0/OFF e aplicar dispositivo de bloqueio individual com etiqueta…
+7.3.3 Proceder à despressurização do circuito hidráulico por meio da válvula de alívio (V3)…`;
+
+/** Cartão cinza que mostra o formato de um passo antes de existir conteúdo. */
+function CartaoFantasma({ compacto = false }: { compacto?: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`flex items-center gap-3 rounded-md border border-borda bg-superficie ${compacto ? "p-2.5" : "p-3.5"}`}
+    >
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-fundo text-texto-suave">
+        <IconePasso className="h-5 w-5" />
+      </span>
+      <span className="flex flex-1 flex-col gap-2">
+        <span className="h-2.5 w-11/12 rounded bg-borda" />
+        <span className="h-2.5 w-3/5 rounded bg-borda" />
+      </span>
+    </div>
+  );
+}
+
 const listras =
-  "bg-[repeating-linear-gradient(-45deg,var(--color-texto)_0_6px,var(--color-destaque)_6px_12px)]";
+  "bg-[repeating-linear-gradient(-45deg,var(--color-grafite)_0_6px,var(--color-sinal)_6px_12px)]";
 
 function Svg({ children, className = "h-5 w-5" }: { children: React.ReactNode; className?: string }) {
   return (
@@ -100,11 +127,11 @@ function IconeOnda({ className }: { className?: string }) {
 function CabecalhoColuna({ n, titulo, subtitulo }: { n: number; titulo: string; subtitulo: string }) {
   return (
     <div className="flex items-center gap-3.5 px-6 py-5">
-      <span className="grid h-7.5 w-7.5 shrink-0 place-items-center rounded-full bg-texto text-sm font-bold text-white">
+      <span className="grid h-7.5 w-7.5 shrink-0 place-items-center rounded-full bg-grafite text-sm font-semibold text-white">
         {n}
       </span>
       <div>
-        <h2 className="text-lg font-bold leading-tight">{titulo}</h2>
+        <h2 className="font-display text-xl font-bold uppercase leading-tight tracking-wide">{titulo}</h2>
         <p className="text-[13px] text-texto-suave">{subtitulo}</p>
       </div>
     </div>
@@ -213,44 +240,48 @@ export default function Home() {
 
   return (
     <div className="flex min-h-screen flex-col bg-superficie lg:h-screen">
-      <header className="flex h-15 shrink-0 items-center gap-5 border-b border-texto/10 px-6">
-        <span className="flex items-center gap-2.5">
-          <Image src="/logo.svg" alt="" width={28} height={28} priority />
-          <span className="text-base font-bold tracking-tight">Voz da Máquina</span>
-        </span>
-        <span aria-hidden="true" className="hidden h-6 w-px bg-texto/15 sm:block" />
+      <header className="relative flex h-15 shrink-0 items-center gap-5 bg-grafite px-6 text-white">
+        <Logo />
+        <span aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-1 ${listras}`} />
+        <span aria-hidden="true" className="hidden h-6 w-px bg-white/20 sm:block" />
+        {estado === "vazio" ? (
+          <span className="hidden text-sm font-semibold sm:block">Novo procedimento</span>
+        ) : (
+          <>
         <nav aria-label="Local" className="hidden min-w-0 items-center gap-2 truncate text-sm sm:flex">
-          <span className="text-texto-suave">Prensa hidráulica · Linha 2</span>
-          <span className="text-texto-suave">/</span>
+          <span className="text-white/75">Prensa hidráulica · Linha 2</span>
+          <span className="text-white/75">/</span>
           <span className="font-semibold">{instrucao?.titulo ?? instrucaoExemplo.titulo}</span>
         </nav>
         <span
-          className={`rounded-md border px-2 py-0.5 text-xs font-bold ${
-            aprovada ? "border-marca/40 bg-marca/10 text-marca" : "border-destaque bg-destaque/25 text-texto"
+          className={`rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${
+            aprovada ? "bg-white text-grafite" : "border border-white/40 text-white"
           }`}
         >
           {aprovada ? "Aprovado" : "Rascunho"}
         </span>
+          </>
+        )}
       </header>
 
       <div className="grid flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[34fr_39fr_27fr]">
         {/* 1 · O manual */}
         <section aria-labelledby="col-manual" className="flex flex-col lg:min-h-0">
-          <div id="col-manual" className="border-b border-texto/10">
+          <div id="col-manual" className="border-b border-borda">
             <CabecalhoColuna n={1} titulo="O manual" subtitulo="Como a empresa recebe: difícil de ler" />
           </div>
           <div className="flex flex-1 flex-col gap-3 p-6 lg:min-h-0">
             {!paragrafos ? (
               <>
-                <label htmlFor="manual" className="text-sm font-bold">
+                <label htmlFor="manual" className="text-sm font-semibold">
                   Cole o procedimento da máquina
                 </label>
                 <textarea
                   id="manual"
                   value={texto}
                   onChange={(e) => setTexto(e.target.value)}
-                  placeholder="7.3.1 Antes de qualquer intervenção de manutenção…"
-                  className="min-h-72 w-full flex-1 resize-y rounded-md border border-dashed border-texto/35 bg-fundo p-3.5 font-mono text-[13px] leading-relaxed placeholder:text-texto-suave/70"
+                  placeholder={PLACEHOLDER_MANUAL}
+                  className="min-h-72 w-full flex-1 resize-y rounded-md border-2 border-dashed border-grafite/60 bg-superficie p-3.5 font-mono text-[13px] leading-relaxed placeholder:text-texto-suave/70"
                 />
               </>
             ) : (
@@ -262,7 +293,7 @@ export default function Home() {
                       key={p.numero}
                       aria-current={ativo ? "true" : undefined}
                       className={`flex gap-3 rounded-md border px-3 py-2.5 transition-colors ${
-                        ativo ? "border-marca-clara/50 bg-marca-clara/12" : "border-transparent"
+                        ativo ? "border-borda border-l-4 border-l-grafite bg-fundo" : "border-transparent"
                       }`}
                     >
                       <span className="w-5 shrink-0 text-right font-semibold text-texto-suave">{p.numero}</span>
@@ -278,7 +309,7 @@ export default function Home() {
                   type="button"
                   onClick={() => carregar(texto)}
                   disabled={!texto.trim()}
-                  className="min-h-11 rounded-md bg-marca px-4 text-sm font-bold text-white transition-colors hover:bg-texto disabled:cursor-not-allowed disabled:bg-texto/10 disabled:text-texto-suave"
+                  className={BOTAO_SECUNDARIO}
                 >
                   Carregar manual
                 </button>
@@ -287,7 +318,7 @@ export default function Home() {
                   type="button"
                   onClick={editarTexto}
                   disabled={carregando}
-                  className="min-h-11 rounded-md border border-texto/15 bg-superficie px-4 text-sm font-semibold transition-colors hover:bg-fundo disabled:cursor-not-allowed disabled:opacity-50"
+                  className="min-h-11 rounded-md border border-borda bg-superficie px-4 text-sm font-semibold transition-colors hover:bg-fundo disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Editar texto
                 </button>
@@ -296,7 +327,7 @@ export default function Home() {
                 type="button"
                 onClick={usarExemplo}
                 disabled={carregando || (ehExemplo && !!paragrafos)}
-                className="min-h-11 rounded-md border border-texto/15 bg-superficie px-4 text-sm font-semibold transition-colors hover:bg-fundo disabled:cursor-not-allowed disabled:opacity-50"
+                className={paragrafos ? BOTAO_SECUNDARIO : BOTAO_PRIMARIO}
               >
                 Usar exemplo: prensa hidráulica
               </button>
@@ -307,9 +338,9 @@ export default function Home() {
         {/* 2 · O que a IA fez */}
         <section
           aria-labelledby="col-ia"
-          className="flex flex-col border-y border-texto/10 bg-fundo lg:min-h-0 lg:border-x lg:border-y-0"
+          className="flex flex-col border-y border-borda bg-fundo lg:min-h-0 lg:border-x lg:border-y-0"
         >
-          <div id="col-ia" className="border-b border-texto/10">
+          <div id="col-ia" className="border-b border-borda">
             <CabecalhoColuna n={2} titulo="O que a IA fez" subtitulo="Passos curtos. Clique em um para ver a origem" />
           </div>
           {instrucao ? (
@@ -322,17 +353,17 @@ export default function Home() {
                       type="button"
                       onClick={() => setSelecionado(i)}
                       aria-pressed={ativo}
-                      className={`relative flex w-full gap-5 overflow-hidden rounded-lg border bg-superficie p-3.5 text-left transition-colors ${
-                        ativo ? "border-marca ring-1 ring-marca" : "border-texto/10 hover:border-texto/25"
+                      className={`relative flex w-full gap-5 overflow-hidden rounded-md border bg-superficie p-3.5 text-left transition-colors ${
+                        ativo ? "border-grafite ring-1 ring-grafite" : "border-borda hover:border-texto-suave"
                       }`}
                     >
                       {passo.alerta && (
                         <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${listras}`} />
                       )}
-                      <span className="w-4 pt-1.5 text-xs font-bold text-texto-suave">{i + 1}</span>
+                      <span className="w-4 pt-1.5 text-xs font-semibold text-texto-suave">{i + 1}</span>
                       <span
-                        className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg ${
-                          passo.alerta ? "bg-destaque/30" : "bg-fundo"
+                        className={`grid h-11 w-11 shrink-0 place-items-center rounded-md ${
+                          passo.alerta ? "bg-sinal text-texto-sinal" : "bg-fundo"
                         }`}
                       >
                         <IconePasso icone={passo.icone} />
@@ -346,8 +377,8 @@ export default function Home() {
                             </span>
                           )}
                           {passo.alerta && (
-                            <span className="flex items-center gap-1.5 font-bold">
-                              <span aria-hidden="true" className={`h-2.5 w-4 rounded-sm ${listras}`} />
+                            <span className="flex items-center gap-1.5 font-semibold">
+                              <span aria-hidden="true" className={`h-2.5 w-4 rounded ${listras}`} />
                               Segurança
                             </span>
                           )}
@@ -362,7 +393,9 @@ export default function Home() {
             <div className="flex flex-1 flex-col items-center justify-center gap-5 px-6 py-12">
               <div aria-hidden="true" className="flex w-full max-w-sm flex-col gap-2">
                 {[0, 1, 2].map((k) => (
-                  <div key={k} className="h-15 rounded-lg border border-dashed border-texto/15 bg-superficie/40" />
+                  <div key={k} className="opacity-50">
+                    <CartaoFantasma />
+                  </div>
                 ))}
               </div>
               <p className="max-w-xs text-center text-[15px] leading-relaxed text-texto-suave">
@@ -373,7 +406,7 @@ export default function Home() {
                 onClick={transformar}
                 disabled={estado !== "carregado" || carregando}
                 aria-busy={carregando}
-                className="inline-flex min-h-13 items-center gap-2.5 rounded-lg bg-marca px-6 font-bold text-white transition-colors hover:bg-texto disabled:cursor-not-allowed disabled:bg-texto/10 disabled:text-texto-suave"
+                className="inline-flex min-h-13 items-center gap-2.5 rounded-md bg-grafite px-6 font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-borda disabled:text-texto-suave"
               >
                 {carregando ? "Transformando…" : "Transformar em instrução"}
                 <Svg className="h-4 w-4">
@@ -382,12 +415,12 @@ export default function Home() {
               </button>
               <div role="alert" className="max-w-xs empty:hidden">
                 {erro && (
-                  <div className="flex flex-col items-center gap-3 rounded-lg border border-texto/15 bg-superficie p-4 text-center">
+                  <div className="flex flex-col items-center gap-3 rounded-md border border-borda bg-superficie p-4 text-center">
                     <p className="text-sm font-semibold leading-relaxed">{erro}</p>
                     <button
                       type="button"
                       onClick={usarInstrucaoExemplo}
-                      className="min-h-11 rounded-md border border-marca px-4 text-sm font-bold text-marca transition-colors hover:bg-marca/10"
+                      className="min-h-11 rounded-md border border-grafite px-4 text-sm font-semibold text-grafite transition-colors hover:bg-fundo"
                     >
                       Usar exemplo
                     </button>
@@ -404,22 +437,22 @@ export default function Home() {
             <CabecalhoColuna n={3} titulo="O que o operário vê" subtitulo="No celular, com voz" />
           </div>
           <div className="flex flex-1 flex-col gap-5 px-6 pb-5">
-            <div className="mx-auto w-full max-w-64 overflow-hidden rounded-[30px] border-8 border-texto bg-superficie">
+            <div className="mx-auto w-full max-w-[260px] overflow-hidden rounded-[28px] border-[10px] border-grafite bg-superficie">
               {passoAtual ? (
                 <div className="flex aspect-[9/11] flex-col">
                   <div aria-hidden="true" className={`h-2.5 ${passoAtual.alerta ? listras : ""}`} />
                   <div className="flex flex-1 flex-col items-center gap-4 px-4 pb-4 pt-4">
                     <span
-                      className={`grid h-19 w-19 place-items-center rounded-2xl ${
-                        passoAtual.alerta ? "bg-destaque/30" : "bg-fundo"
+                      className={`grid h-19 w-19 place-items-center rounded-md ${
+                        passoAtual.alerta ? "bg-sinal text-texto-sinal" : "bg-fundo"
                       }`}
                     >
                       <IconePasso icone={passoAtual.icone} className="h-9 w-9" />
                     </span>
-                    <p className="text-center text-lg font-bold leading-tight">{passoAtual.texto}</p>
+                    <p className="font-display text-center text-2xl font-bold leading-tight">{passoAtual.texto}</p>
                     <button
                       type="button"
-                      className="mt-auto inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-xl bg-marca text-lg font-bold text-white"
+                      className="mt-auto inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-md bg-sinal text-lg font-semibold text-texto-sinal"
                     >
                       <IconeOnda className="h-5 w-5" />
                       Ouvir
@@ -427,18 +460,30 @@ export default function Home() {
                   </div>
                 </div>
               ) : (
-                <div className="flex aspect-[9/13] flex-col items-center justify-center gap-4 px-5 text-center">
-                  <IconeOnda className="h-9 w-9 text-texto-suave/60" />
-                  <p className="text-sm leading-relaxed text-texto-suave">
+                <div className="flex aspect-[9/11] flex-col gap-4 p-4">
+                  <div className="opacity-50">
+                    <CartaoFantasma compacto />
+                  </div>
+                  <p className="text-center text-sm leading-relaxed text-texto-suave">
                     Um passo por vez, com ícone e o botão Ouvir.
                   </p>
+                  <span
+                    aria-hidden="true"
+                    className="mt-auto inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-md bg-sinal text-lg font-semibold text-texto-sinal opacity-40"
+                  >
+                    <IconeOnda className="h-5 w-5" />
+                    Ouvir
+                  </span>
                 </div>
               )}
             </div>
 
             {instrucao?.faltas && instrucao.faltas.length > 0 && (
-              <div className="flex gap-2.5 rounded-md border border-destaque/60 bg-destaque/20 p-3 text-sm leading-relaxed">
-                <span aria-hidden="true" className="font-bold">
+              <div className="flex gap-3 rounded-md border border-borda bg-superficie p-3 text-sm leading-relaxed">
+                <span
+                  aria-hidden="true"
+                  className="grid h-6 w-6 shrink-0 place-items-center rounded bg-sinal font-semibold text-texto-sinal"
+                >
                   !
                 </span>
                 <div>
@@ -463,11 +508,11 @@ export default function Home() {
                 type="button"
                 onClick={() => setAprovada(true)}
                 disabled={estado !== "gerado" || aprovada}
-                className="min-h-13 w-full rounded-lg bg-marca font-bold text-white transition-colors hover:bg-texto disabled:cursor-not-allowed disabled:bg-texto/10 disabled:text-texto-suave"
+                className="min-h-13 w-full rounded-md bg-grafite font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-borda disabled:text-texto-suave"
               >
                 Aprovar e gerar QR Code
               </button>
-              <p role="status" className="text-center text-sm font-semibold text-marca">
+              <p role="status" className="text-center text-sm font-semibold text-grafite">
                 {aprovada ? "Instrução aprovada. O QR Code chega na próxima etapa." : ""}
               </p>
             </div>
