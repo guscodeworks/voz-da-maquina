@@ -23,6 +23,7 @@ export async function POST(request: Request) {
     return Response.json({ titulo, passos, faltas });
   } catch (erro) {
     if (erro instanceof APIConnectionTimeoutError) {
+      console.error("[api/gerar] conexao interrompida:", erro.message, erro.cause);
       return Response.json(
         { erro: "A IA demorou demais. Tente de novo ou use o exemplo." },
         { status: 504 },
