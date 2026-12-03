@@ -1,26 +1,32 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Identidade visual — Voz da Máquina
+ * Regra 60-30-10: fundo/superfície (60), marca (30), destaque (10).
+ * - marca-clara (#2A9D8F) tem contraste ~3.2:1 no fundo: use só em
+ *   bordas, ícones decorativos e fundos de hover — nunca em texto.
+ * - destaque (#F4C04E) é exclusivo de alertas de segurança e sempre
+ *   leva texto escuro (text-texto, ~7.3:1).
+ */
+@theme {
+  --color-fundo: #f6fbfa;
+  --color-superficie: #ffffff;
+  --color-marca: #1f7a70;
+  --color-marca-clara: #2a9d8f;
+  --color-destaque: #f4c04e;
+  --color-texto: #1e3a37;
+  --color-texto-suave: #4a6662;
+
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    @apply bg-fundo text-texto font-sans;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  :focus-visible {
+    outline: 3px solid var(--color-marca);
+    outline-offset: 2px;
+  }
 }
