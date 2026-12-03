@@ -1,7 +1,7 @@
 "use client";
 
 import { Logo } from "@/components/Logo";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { instrucaoExemplo, manualExemplo } from "./_dados/exemplo";
 import type { Icone, Manual, Passo } from "@/lib/ia";
 
@@ -116,10 +116,20 @@ function IconePasso({ icone, className }: { icone?: Icone; className?: string })
   }
 }
 
-function IconeOnda({ className }: { className?: string }) {
+const BARRAS_ONDA = ["M2 10v4", "M6 7v10", "M10 3v18", "M14 7v10", "M18 10v4", "M22 11v2"];
+
+// Com "animando", cada barra pulsa com um atraso diferente (parado se o sistema pedir menos movimento).
+function IconeOnda({ className, animando = false }: { className?: string; animando?: boolean }) {
   return (
     <Svg className={className}>
-      <path d="M2 10v4M6 7v10M10 3v18M14 7v10M18 10v4M22 11v2" />
+      {BARRAS_ONDA.map((d, i) => (
+        <path
+          key={d}
+          d={d}
+          className={animando ? "animate-pulse motion-reduce:animate-none" : undefined}
+          style={animando ? { animationDelay: `${i * 150}ms` } : undefined}
+        />
+      ))}
     </Svg>
   );
 }
@@ -183,11 +193,98 @@ export default function Home() {
   const [sessaoExemplo, setSessaoExemplo] = useState(false);
   const [resultadoExemplo, setResultadoExemplo] = useState(false);
   const listaManual = useRef<HTMLOListElement>(null);
+  const [audio, setAudio] = useState<"parado" | "carregando" | "tocando">("parado");
+  const [avisoAudio, setAvisoAudio] = useState<string | null>(null);
+  const audiosGerados = useRef(new Map<string, string>()); // texto falado → URL do mp3 já pago
+  const tocador = useRef<HTMLAudioElement | null>(null);
+  const pedidoAudio = useRef(0); // invalida pedidos antigos ao parar ou trocar de passo
 
   const estado: Estado = instrucao ? "gerado" : paragrafos ? "carregado" : "vazio";
   const ehExemplo = texto === manualExemplo;
   const passoAtual = instrucao?.passos[selecionado];
   const exemploIntacto = sessaoExemplo && ehExemplo;
+
+  const pararAudio = useCallback(() => {
+    pedidoAudio.current++;
+    tocador.current?.pause();
+    tocador.current = null;
+    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    setAudio("parado");
+  }, []);
+
+  // Trocar de passo (ou de instrução) interrompe o que estiver tocando.
+  useEffect(() => {
+    pararAudio();
+    setAvisoAudio(null);
+  }, [passoAtual, pararAudio]);
+
+  async function vozPortugues(): Promise<SpeechSynthesisVoice | undefined> {
+    const achar = () =>
+      window.speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase() === "pt-br");
+    if (window.speechSynthesis.getVoices().length === 0) {
+      await new Promise<void>((ok) => {
+        window.speechSynthesis.addEventListener("voiceschanged", () => ok(), { once: true });
+        setTimeout(ok, 1000);
+      });
+    }
+    return achar();
+  }
+
+  // Reserva: voz do próprio navegador, quando a ElevenLabs falha.
+  async function falarNoNavegador(fala: string, pedido: number) {
+    const voz = "speechSynthesis" in window ? await vozPortugues() : undefined;
+    if (pedido !== pedidoAudio.current) return;
+    if (!voz) {
+      setAvisoAudio("Este aparelho não tem voz em português");
+      setAudio("parado");
+      return;
+    }
+    const frase = new SpeechSynthesisUtterance(fala);
+    frase.lang = "pt-BR";
+    frase.voice = voz;
+    frase.onend = frase.onerror = () => {
+      if (pedido === pedidoAudio.current) setAudio("parado");
+    };
+    window.speechSynthesis.speak(frase);
+    setAudio("tocando");
+  }
+
+  async function ouvir() {
+    if (!passoAtual) return;
+    if (audio !== "parado") {
+      pararAudio();
+      return;
+    }
+    const fala = passoAtual.alerta ? `Atenção. ${passoAtual.texto}` : passoAtual.texto;
+    const pedido = ++pedidoAudio.current;
+    setAvisoAudio(null);
+    setAudio("carregando");
+    try {
+      let url = audiosGerados.current.get(fala);
+      if (!url) {
+        const resposta = await fetch("/api/audio", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ texto: fala }),
+        });
+        if (!resposta.ok) throw new Error(String(resposta.status));
+        url = URL.createObjectURL(await resposta.blob());
+        audiosGerados.current.set(fala, url);
+      }
+      if (pedido !== pedidoAudio.current) return;
+      const som = new Audio(url);
+      tocador.current = som;
+      som.onended = () => {
+        if (pedido === pedidoAudio.current) setAudio("parado");
+      };
+      await som.play();
+      if (pedido === pedidoAudio.current) setAudio("tocando");
+    } catch {
+      if (pedido !== pedidoAudio.current) return;
+      tocador.current = null;
+      await falarNoNavegador(fala, pedido);
+    }
+  }
 
   // Rola só a coluna do manual até o parágrafo de origem do passo escolhido.
   useEffect(() => {
@@ -503,10 +600,13 @@ export default function Home() {
                     <p className="font-display text-center text-2xl font-bold leading-tight">{passoAtual.texto}</p>
                     <button
                       type="button"
-                      className="mt-auto inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-md bg-sinal text-lg font-semibold text-texto-sinal"
+                      onClick={ouvir}
+                      disabled={audio === "carregando"}
+                      aria-busy={audio === "carregando"}
+                      className="mt-auto inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-md bg-sinal text-lg font-semibold text-texto-sinal disabled:cursor-wait disabled:opacity-70"
                     >
-                      <IconeOnda className="h-5 w-5" />
-                      Ouvir
+                      <IconeOnda className="h-5 w-5" animando={audio === "tocando"} />
+                      {audio === "carregando" ? "Carregando…" : audio === "tocando" ? "Parar" : "Ouvir"}
                     </button>
                   </div>
                 </div>
@@ -528,6 +628,12 @@ export default function Home() {
                 </div>
               )}
             </div>
+
+            {avisoAudio && (
+              <p role="status" className="text-center text-sm text-texto-suave">
+                {avisoAudio}
+              </p>
+            )}
 
             {instrucao?.faltas && instrucao.faltas.length > 0 && (
               <div className="flex gap-3 rounded-md border border-borda bg-superficie p-3 text-sm leading-relaxed">
