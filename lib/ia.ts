@@ -1,0 +1,139 @@
+import OpenAI from "openai";
+
+// Conexão com a IA da NVIDIA (API compatível com a da OpenAI).
+// A chave e o modelo vêm do .env.local, que nunca vai para o GitHub.
+// Este arquivo deve ser usado só no servidor (rotas e Server Components).
+
+// Ícones que o front sabe mostrar junto do texto de cada passo.
+export const ICONES = [
+  "desligar",
+  "ligar",
+  "epi",
+  "travar",
+  "atencao",
+  "limpar",
+  "verificar",
+  "ferramenta",
+] as const;
+
+export type Icone = (typeof ICONES)[number];
+
+export type Passo = {
+  texto: string;
+  alerta: boolean; // true quando o passo é de segurança
+  icone: Icone;
+};
+
+export type Manual = {
+  titulo: string;
+  passos: Passo[];
+};
+
+const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
+
+const INSTRUCOES = `Você transforma manuais técnicos de máquinas em um passo a passo simples para trabalhadores.
+
+Regras:
+- Escreva em português do Brasil simples, como se falasse com alguém que não gosta de ler.
+- Use frases curtas, uma ação por passo.
+- Mantenha TODOS os avisos de segurança do manual. Nenhum pode ser perdido ou suavizado.
+- Uma frase do manual pode ter várias instruções ou proibições: cada uma precisa aparecer no resultado. Cite todos os itens de uma lista.
+- Antes de responder, releia o manual frase por frase e confira se nada ficou de fora.
+- Não invente passos, peças, valores ou avisos que não estejam no manual.
+- Mantenha a ordem do manual.
+- Marque "alerta": true nos passos de segurança (EPI, risco, proibição, cuidado, emergência). Nos outros, "alerta": false.
+- Em cada passo, escolha em "icone" a palavra que mais combina com ele, exatamente uma destas: ${ICONES.join(", ")}.
+- Responda SOMENTE com um JSON válido, sem texto antes ou depois, sem markdown, neste formato:
+{"titulo": "string", "passos": [{"texto": "string", "alerta": true, "icone": "epi"}]}`;
+
+export async function gerarPassos(texto: string): Promise<Manual> {
+  const apiKey = process.env.NVIDIA_API_KEY;
+  const modelo = process.env.NVIDIA_MODEL;
+
+  if (!apiKey) throw new Error("Falta NVIDIA_API_KEY no .env.local");
+  if (!modelo) throw new Error("Falta NVIDIA_MODEL no .env.local");
+  if (!texto || !texto.trim()) throw new Error("O texto do manual está vazio");
+
+  // Criado aqui dentro para que o "npm run build" não exija a chave.
+  const cliente = new OpenAI({ apiKey, baseURL: NVIDIA_BASE_URL });
+
+  // chat_template_kwargs é um extra da NVIDIA (não existe nos tipos da OpenAI):
+  // desliga o "pensamento" do modelo, que gasta o espaço da resposta.
+  const extras = { chat_template_kwargs: { enable_thinking: false } };
+
+  const resposta = await cliente.chat.completions.create({
+    ...extras,
+    model: modelo,
+    temperature: 0.2, // baixa: menos criatividade, mais fidelidade ao manual
+    max_tokens: 4096,
+    messages: [
+      { role: "system", content: INSTRUCOES },
+      { role: "user", content: `Manual:\n\n${texto}` },
+    ],
+  });
+
+  const escolha = resposta.choices[0];
+  if (escolha?.finish_reason === "length") {
+    throw new Error("A resposta da IA foi cortada (manual grande demais)");
+  }
+
+  const conteudo = escolha?.message?.content;
+  if (!conteudo) throw new Error("A IA não devolveu resposta");
+
+  return lerManual(conteudo);
+}
+
+// Alguns modelos colocam texto ou ```json em volta: pega só o objeto JSON.
+function lerManual(conteudo: string): Manual {
+  const inicio = conteudo.indexOf("{");
+  const fim = conteudo.lastIndexOf("}");
+  if (inicio === -1 || fim <= inicio) {
+    throw new Error("A resposta da IA não tem JSON");
+  }
+
+  let dados: unknown;
+  try {
+    dados = JSON.parse(conteudo.slice(inicio, fim + 1));
+  } catch {
+    throw new Error("A IA devolveu um JSON inválido");
+  }
+
+  if (!ehManualBasico(dados)) {
+    throw new Error("A resposta da IA não está no formato { titulo, passos }");
+  }
+
+  return {
+    titulo: dados.titulo.trim(),
+    passos: dados.passos.map((p) => ({
+      texto: p.texto.trim(),
+      alerta: p.alerta,
+      icone: lerIcone(p.icone),
+    })),
+  };
+}
+
+// Palavra fora da lista (ou ausente) vira "atencao".
+function lerIcone(valor: unknown): Icone {
+  const palavra = typeof valor === "string" ? valor.trim().toLowerCase() : "";
+  return (ICONES as readonly string[]).includes(palavra) ? (palavra as Icone) : "atencao";
+}
+
+// Confere titulo, texto e alerta. O icone é tratado à parte, em lerIcone.
+function ehManualBasico(
+  dados: unknown,
+): dados is { titulo: string; passos: { texto: string; alerta: boolean; icone?: unknown }[] } {
+  if (typeof dados !== "object" || dados === null) return false;
+  const d = dados as Record<string, unknown>;
+  return (
+    typeof d.titulo === "string" &&
+    Array.isArray(d.passos) &&
+    d.passos.length > 0 &&
+    d.passos.every(
+      (p) =>
+        typeof p === "object" &&
+        p !== null &&
+        typeof (p as Record<string, unknown>).texto === "string" &&
+        typeof (p as Record<string, unknown>).alerta === "boolean",
+    )
+  );
+}
