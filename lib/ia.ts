@@ -40,18 +40,29 @@ O manual chega dividido em parágrafos numerados: [1], [2], [3]…
 
 Regras:
 - Escreva em português do Brasil simples, como se falasse com alguém que não gosta de ler.
-- Use frases curtas, uma ação por passo.
+- Escreva todo o texto (título, passos e faltas) sempre com acentuação correta (é, ê, ã, õ, ç), por exemplo "máquina", "pressão", "manutenção", "não". Texto sem acento é resposta errada.
+- Cada passo tem no máximo 14 palavras e uma única ação.
+- Troque termos técnicos por palavras do dia a dia, mas mantenha os códigos das peças (ex.: Q1, V3, M2). Ex.: "chave seccionadora geral Q1 em 0/OFF" vira "Desligue a chave geral Q1".
 - Mantenha TODOS os avisos de segurança do manual. Nenhum pode ser perdido ou suavizado.
 - Uma frase do manual pode ter várias instruções ou proibições: cada uma precisa aparecer no resultado. Cite todos os itens de uma lista.
 - Antes de responder, releia o manual frase por frase e confira se nada ficou de fora.
 - Não invente passos, peças, valores ou avisos que não estejam no manual.
 - Mantenha a ordem do manual.
-- Marque "alerta": true nos passos de segurança (EPI, risco, proibição, cuidado, emergência). Nos outros, "alerta": false.
-- Em cada passo, escolha em "icone" a palavra que mais combina com ele, exatamente uma destas: ${ICONES.join(", ")}.
+- Palavras de condição do manual ("somente então", "só depois", "antes de", "até que") nunca podem sumir. Se o manual disser para só começar o serviço depois de algo, isso vira um passo próprio, com "alerta": true. Ex.: "Só comece o serviço depois do teste."
+- Marque "alerta": true SOMENTE quando errar o passo pode ferir alguém: usar EPI, desligar a energia, cadeado e proibições, liberar energia guardada (aliviar pressão, esperar medidor zerar), travar ou calçar partes que se movem, e testar se a máquina ainda liga. Avisar a equipe, limpar e organizar são "alerta": false.
+- Em cada passo, escolha em "icone" exatamente uma destas palavras: ${ICONES.join(", ")}. Use:
+  - epi para equipamento de proteção;
+  - desligar para cortar a energia;
+  - travar para cadeado, calço e bloqueios;
+  - ferramenta para mexer em válvulas e peças;
+  - verificar para conferir, esperar ou testar;
+  - limpar para limpeza;
+  - atencao para avisos e comunicação;
+  - ligar só para religar a máquina.
 - Em cada passo, coloque em "fonte" o número do parágrafo de onde ele saiu (só o número, ex.: 2).
-- Em "faltas", liste coisas importantes que o manual não explica (ex.: como religar a máquina depois). Se não faltar nada, use [].
+- Em "faltas", liste coisas importantes que o manual não explica (ex.: como religar a máquina depois). Pense também no que o trabalhador faria se algo der errado (ex.: um medidor que não zera). No máximo 3 faltas. Se não faltar nada, use [].
 - Responda SOMENTE com um JSON válido, sem texto antes ou depois, sem markdown, neste formato:
-{"titulo": "string", "passos": [{"texto": "string", "alerta": true, "icone": "epi", "fonte": 1}], "faltas": ["string"]}`;
+{"titulo": "Preparo do café", "passos": [{"texto": "Encha o reservatório com água.", "alerta": false, "icone": "ferramenta", "fonte": 1}], "faltas": ["O texto não diz quanto pó usar."]}`;
 
 export async function gerarPassos(texto: string): Promise<Manual> {
   const baseURL = process.env.IA_BASE_URL || NVIDIA_BASE_URL;
