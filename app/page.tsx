@@ -3,7 +3,7 @@
 import { Logo } from "@/components/Logo";
 import { useState } from "react";
 import { instrucaoExemplo, manualExemplo } from "./_dados/exemplo";
-import type { Icone, Instrucao, Passo } from "./_dados/tipos";
+import type { Icone, Manual, Passo } from "@/lib/ia";
 
 type Estado = "vazio" | "carregado" | "gerado";
 
@@ -150,7 +150,7 @@ function dividir(texto: string) {
 }
 
 /** Valida e normaliza a resposta de /api/gerar. Campos opcionais inválidos são descartados. */
-function lerInstrucao(dado: unknown): Instrucao | null {
+function lerInstrucao(dado: unknown): Manual | null {
   if (!dado || typeof dado !== "object") return null;
   const d = dado as Record<string, unknown>;
   if (typeof d.titulo !== "string" || !Array.isArray(d.passos) || d.passos.length === 0) return null;
@@ -163,7 +163,7 @@ function lerInstrucao(dado: unknown): Instrucao | null {
       texto: p.texto,
       alerta: p.alerta === true,
       fonte: Number.isInteger(fonte) && fonte > 0 ? fonte : undefined,
-      icone: ICONES.includes(p.icone as Icone) ? (p.icone as Icone) : undefined,
+      icone: ICONES.includes(p.icone as Icone) ? (p.icone as Icone) : "atencao",
     });
   }
   const faltas = Array.isArray(d.faltas)
@@ -174,7 +174,7 @@ function lerInstrucao(dado: unknown): Instrucao | null {
 
 export default function Home() {
   const [texto, setTexto] = useState("");
-  const [instrucao, setInstrucao] = useState<Instrucao | null>(null);
+  const [instrucao, setInstrucao] = useState<Manual | null>(null);
   const [selecionado, setSelecionado] = useState(0);
   const [paragrafos, setParagrafos] = useState<{ numero: number; corpo: string }[] | null>(null);
   const [carregando, setCarregando] = useState(false);
@@ -226,6 +226,11 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ texto: numerado }),
       });
+      if (resposta.status === 504) {
+        const corpo = await resposta.json().catch(() => null);
+        setErro(corpo?.erro ?? "A IA demorou demais. Tente de novo ou use o exemplo.");
+        return;
+      }
       if (!resposta.ok) throw new Error(String(resposta.status));
       const lida = lerInstrucao(await resposta.json());
       if (!lida) throw new Error("formato");
