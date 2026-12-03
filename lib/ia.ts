@@ -22,16 +22,20 @@ export type Passo = {
   texto: string;
   alerta: boolean; // true quando o passo é de segurança
   icone: Icone;
+  fonte?: number; // número do parágrafo do manual de onde o passo saiu
 };
 
 export type Manual = {
   titulo: string;
   passos: Passo[];
+  faltas: string[]; // o que o manual não explica e deveria
 };
 
 const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
 
 const INSTRUCOES = `Você transforma manuais técnicos de máquinas em um passo a passo simples para trabalhadores.
+
+O manual chega dividido em parágrafos numerados: [1], [2], [3]…
 
 Regras:
 - Escreva em português do Brasil simples, como se falasse com alguém que não gosta de ler.
@@ -43,8 +47,10 @@ Regras:
 - Mantenha a ordem do manual.
 - Marque "alerta": true nos passos de segurança (EPI, risco, proibição, cuidado, emergência). Nos outros, "alerta": false.
 - Em cada passo, escolha em "icone" a palavra que mais combina com ele, exatamente uma destas: ${ICONES.join(", ")}.
+- Em cada passo, coloque em "fonte" o número do parágrafo de onde ele saiu (só o número, ex.: 2).
+- Em "faltas", liste coisas importantes que o manual não explica (ex.: como religar a máquina depois). Se não faltar nada, use [].
 - Responda SOMENTE com um JSON válido, sem texto antes ou depois, sem markdown, neste formato:
-{"titulo": "string", "passos": [{"texto": "string", "alerta": true, "icone": "epi"}]}`;
+{"titulo": "string", "passos": [{"texto": "string", "alerta": true, "icone": "epi", "fonte": 1}], "faltas": ["string"]}`;
 
 export async function gerarPassos(texto: string): Promise<Manual> {
   const apiKey = process.env.NVIDIA_API_KEY;
@@ -55,7 +61,7 @@ export async function gerarPassos(texto: string): Promise<Manual> {
   if (!texto || !texto.trim()) throw new Error("O texto do manual está vazio");
 
   // Criado aqui dentro para que o "npm run build" não exija a chave.
-  const cliente = new OpenAI({ apiKey, baseURL: NVIDIA_BASE_URL });
+  const cliente = new OpenAI({ apiKey, baseURL: NVIDIA_BASE_URL, timeout: 90_000, maxRetries: 0 });
 
   // chat_template_kwargs é um extra da NVIDIA (não existe nos tipos da OpenAI):
   // desliga o "pensamento" do modelo, que gasta o espaço da resposta.
@@ -108,8 +114,22 @@ function lerManual(conteudo: string): Manual {
       texto: p.texto.trim(),
       alerta: p.alerta,
       icone: lerIcone(p.icone),
+      fonte: lerFonte(p.fonte),
     })),
+    faltas: lerFaltas(dados.faltas),
   };
+}
+
+// Aceita 2, "2" ou "[2]". Qualquer outra coisa é ignorada.
+function lerFonte(valor: unknown): number | undefined {
+  const numero = typeof valor === "string" ? Number(valor.replace(/[[\]\s]/g, "")) : valor;
+  return typeof numero === "number" && Number.isInteger(numero) && numero > 0 ? numero : undefined;
+}
+
+// Só strings não vazias; qualquer outro formato vira lista vazia.
+function lerFaltas(valor: unknown): string[] {
+  if (!Array.isArray(valor)) return [];
+  return valor.filter((f): f is string => typeof f === "string" && f.trim() !== "").map((f) => f.trim());
 }
 
 // Palavra fora da lista (ou ausente) vira "atencao".
@@ -118,10 +138,14 @@ function lerIcone(valor: unknown): Icone {
   return (ICONES as readonly string[]).includes(palavra) ? (palavra as Icone) : "atencao";
 }
 
-// Confere titulo, texto e alerta. O icone é tratado à parte, em lerIcone.
+// Confere titulo, texto e alerta. Icone, fonte e faltas são tratados à parte.
 function ehManualBasico(
   dados: unknown,
-): dados is { titulo: string; passos: { texto: string; alerta: boolean; icone?: unknown }[] } {
+): dados is {
+  titulo: string;
+  passos: { texto: string; alerta: boolean; icone?: unknown; fonte?: unknown }[];
+  faltas?: unknown;
+} {
   if (typeof dados !== "object" || dados === null) return false;
   const d = dados as Record<string, unknown>;
   return (

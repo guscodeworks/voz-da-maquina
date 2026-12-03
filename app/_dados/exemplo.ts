@@ -1,4 +1,4 @@
-import type { Instrucao } from "./tipos";
+import type { Manual } from "@/lib/ia";
 
 export const manualExemplo = `7.3.1 Antes de qualquer intervenção de manutenção, ajuste ou limpeza no conjunto do martelo, o operador deverá proceder à desenergização completa do equipamento, conforme o programa de bloqueio da unidade.
 
@@ -8,7 +8,7 @@ export const manualExemplo = `7.3.1 Antes de qualquer intervenção de manutenç
 
 7.3.4 Verificar a ausência de energia potencial gravitacional no martelo, com aplicação de calço de segurança conforme item 4.2.6.`;
 
-export const instrucaoExemplo: Instrucao = {
+export const instrucaoExemplo: Manual = {
   titulo: "Bloqueio para manutenção",
   passos: [
     { texto: "Avise a equipe que a prensa vai parar para manutenção.", alerta: false, fonte: 1, icone: "atencao" },
