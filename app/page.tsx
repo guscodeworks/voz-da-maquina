@@ -64,6 +64,13 @@ function dividir(texto: string) {
     .map((corpo, i) => ({ numero: i + 1, corpo }));
 }
 
+/** Numeração do manual no começo do parágrafo (7.3.1, 4.2, 3. ou 3)); senão, o número do parágrafo. */
+function rotuloOrigem(fonte: number, paragrafos: { numero: number; corpo: string }[] | null) {
+  const corpo = paragrafos?.find((p) => p.numero === fonte)?.corpo ?? "";
+  const numeracao = corpo.match(/^(\d+(?:\.\d+)+|\d+(?=[.)]\s))/)?.[1];
+  return numeracao ? `Origem: ${numeracao}` : `Parágrafo ${fonte}`;
+}
+
 /** Valida e normaliza a resposta de /api/gerar. Campos opcionais inválidos são descartados. */
 function lerInstrucao(dado: unknown): Manual | null {
   if (!dado || typeof dado !== "object") return null;
@@ -391,7 +398,7 @@ export default function Home() {
                         <span className="flex items-center gap-2.5 text-xs">
                           {passo.fonte && (
                             <span className="rounded bg-fundo px-1.5 py-0.5 text-texto-suave">
-                              de §{passo.fonte}
+                              {rotuloOrigem(passo.fonte, paragrafos)}
                             </span>
                           )}
                           {passo.alerta && (
@@ -474,7 +481,7 @@ export default function Home() {
                 </p>
               </div>
             ) : (
-            <div className="mx-auto w-full max-w-[260px] overflow-hidden rounded-[28px] border-[10px] border-grafite bg-superficie">
+            <div className="mx-auto w-full max-w-[260px] shrink-0 overflow-hidden rounded-[28px] border-[10px] border-grafite bg-superficie">
               {passoAtual ? (
                 <div className="flex aspect-[9/11] flex-col">
                   <div aria-hidden="true" className={`h-2.5 ${passoAtual.alerta ? listras : ""}`} />
@@ -486,13 +493,15 @@ export default function Home() {
                     >
                       <IconePasso icone={passoAtual.icone} className="h-9 w-9" />
                     </span>
-                    <p className="min-w-0 max-w-full break-words text-center text-2xl font-extrabold leading-tight tracking-[-0.02em]">{passoAtual.texto}</p>
+                    <div className="flex w-full flex-1 items-center justify-center">
+                      <p className="min-w-0 max-w-full break-words text-center text-lg font-bold leading-snug tracking-[-0.02em]">{passoAtual.texto}</p>
+                    </div>
                     <button
                       type="button"
                       onClick={ouvir}
                       disabled={audio === "carregando"}
                       aria-busy={audio === "carregando"}
-                      className="mt-auto inline-flex min-h-13 w-full items-center justify-center gap-2.5 rounded-md bg-sinal text-lg font-semibold text-texto-sinal disabled:cursor-wait disabled:opacity-70"
+                      className="inline-flex min-h-13 w-full shrink-0 items-center justify-center gap-2.5 rounded-md bg-sinal text-lg font-semibold text-texto-sinal disabled:cursor-wait disabled:opacity-70"
                     >
                       <IconeOnda className="h-5 w-5" animando={audio === "tocando"} />
                       {audio === "carregando" ? "Carregando…" : audio === "tocando" ? "Parar" : "Ouvir"}
