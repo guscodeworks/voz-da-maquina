@@ -11,14 +11,14 @@ import type { Icone, Manual, Passo } from "@/lib/ia";
 
 type Estado = "vazio" | "carregado" | "gerado";
 
+const LIMITE_MANUAL = 6000;
+
 const BOTAO_PRIMARIO =
   "min-h-11 rounded-md bg-grafite px-4 text-sm font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-borda disabled:text-texto-suave";
 const BOTAO_SECUNDARIO =
   "min-h-11 rounded-md border border-borda bg-superficie px-4 text-sm font-semibold transition-colors hover:bg-fundo disabled:cursor-not-allowed disabled:opacity-50";
 
-const PLACEHOLDER_MANUAL = `7.3.1 Antes de qualquer intervenção de manutenção, ajuste ou limpeza, o operador deverá proceder à desenergização completa do equipamento…
-7.3.2 Posicionar a chave seccionadora geral (Q1) em 0/OFF e aplicar dispositivo de bloqueio individual com etiqueta…
-7.3.3 Proceder à despressurização do circuito hidráulico por meio da válvula de alívio (V3)…`;
+const PLACEHOLDER_MANUAL = "Cole aqui o procedimento, do jeito que veio no manual.";
 
 /** Cartão cinza que mostra o formato de um passo antes de existir conteúdo. */
 function CartaoFantasma({ compacto = false }: { compacto?: boolean }) {
@@ -88,14 +88,14 @@ function lerInstrucao(dado: unknown): Manual | null {
 }
 
 export default function Home() {
-  const [texto, setTexto] = useState("");
+  const [texto, setTexto] = useState(manualExemplo);
   const [instrucao, setInstrucao] = useState<Manual | null>(null);
   const [selecionado, setSelecionado] = useState(0);
-  const [paragrafos, setParagrafos] = useState<{ numero: number; corpo: string }[] | null>(null);
+  const [paragrafos, setParagrafos] = useState<{ numero: number; corpo: string }[] | null>(() => dividir(manualExemplo));
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [aprovada, setAprovada] = useState(false);
-  const [sessaoExemplo, setSessaoExemplo] = useState(false);
+  const [sessaoExemplo, setSessaoExemplo] = useState(true);
   const [resultadoExemplo, setResultadoExemplo] = useState(false);
   const listaManual = useRef<HTMLOListElement>(null);
   const [qr, setQr] = useState<{ link: string; imagem: string } | null>(null);
@@ -107,6 +107,9 @@ export default function Home() {
   const exemploIntacto = sessaoExemplo && ehExemplo;
   const { audio, avisoAudio, ouvir } = useOuvir(passoAtual);
   const mostrandoQr = aprovada && qr !== null;
+  const temTexto = texto.trim().length > 0;
+  const passouLimite = texto.length > LIMITE_MANUAL;
+  const podeTransformar = !carregando && (estado === "carregado" || (estado === "vazio" && temTexto && !passouLimite));
 
   async function aprovar() {
     if (!instrucao) return;
@@ -174,7 +177,9 @@ export default function Home() {
     setResultadoExemplo(false);
   }
 
-  function editarTexto() {
+  function colarOutro() {
+    setTexto("");
+    setSessaoExemplo(false);
     setParagrafos(null);
     setInstrucao(null);
     setErro(null);
@@ -202,7 +207,11 @@ export default function Home() {
   }
 
   async function transformar() {
-    if (!paragrafos) return;
+    if (!podeTransformar) return;
+    // Sem passo intermediário: divide o texto colado na hora do clique.
+    const lista = paragrafos ?? dividir(texto);
+    if (lista.length === 0) return;
+    if (!paragrafos) setParagrafos(lista);
     setCarregando(true);
     setErro(null);
     if (exemploIntacto) {
@@ -213,7 +222,7 @@ export default function Home() {
       return;
     }
     try {
-      const numerado = paragrafos.map((p) => `[${p.numero}] ${p.corpo}`).join("\n\n");
+      const numerado = lista.map((p) => `[${p.numero}] ${p.corpo}`).join("\n\n");
       const resposta = await fetch("/api/gerar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -250,7 +259,7 @@ export default function Home() {
         <nav aria-label="Local" className="hidden min-w-0 items-center gap-2 truncate text-sm sm:flex">
           <span className="text-white/75">Prensa hidráulica · Linha 2</span>
           <span className="text-white/75">/</span>
-          <span className="font-semibold">{instrucao?.titulo ?? instrucaoExemplo.titulo}</span>
+          <span className="truncate font-semibold">{instrucao?.titulo ?? instrucaoExemplo.titulo}</span>
         </nav>
         <span
           className={`rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${
@@ -263,7 +272,7 @@ export default function Home() {
         )}
       </header>
 
-      <div className="grid flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[34fr_39fr_27fr]">
+      <div className="grid flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[38fr_37fr_25fr]">
         {/* 1 · O manual */}
         <section aria-labelledby="col-manual" className="flex flex-col lg:min-h-0">
           <div id="col-manual" className="border-b border-borda">
@@ -283,8 +292,16 @@ export default function Home() {
                     setSessaoExemplo(false);
                   }}
                   placeholder={PLACEHOLDER_MANUAL}
-                  className="min-h-72 w-full flex-1 resize-y rounded-md border-2 border-dashed border-grafite/60 bg-superficie p-3.5 font-mono text-[13px] leading-relaxed placeholder:text-texto-suave/70"
+                  aria-describedby="manual-contagem"
+                  className="min-h-72 w-full min-w-0 flex-1 resize-y rounded-md border-2 border-dashed border-grafite/60 bg-superficie p-3.5 font-mono text-[13px] leading-relaxed placeholder:text-texto-suave/70"
                 />
+                <p
+                  id="manual-contagem"
+                  className={`text-xs tabular-nums ${passouLimite ? "font-semibold text-red-800" : "text-texto-suave"}`}
+                >
+                  {texto.length.toLocaleString("pt-BR")} de {LIMITE_MANUAL.toLocaleString("pt-BR")} caracteres
+                  {passouLimite && ". Encurte o texto para transformar."}
+                </p>
               </>
             ) : (
               <ol ref={listaManual} className="flex flex-col gap-3 overflow-y-auto font-mono text-[13px] leading-[1.65]">
@@ -300,40 +317,33 @@ export default function Home() {
                       }`}
                     >
                       <span className="w-5 shrink-0 text-right font-semibold text-texto-suave">{p.numero}</span>
-                      <span>{p.corpo}</span>
+                      <span className="min-w-0 break-words">{p.corpo}</span>
                     </li>
                   );
                 })}
               </ol>
             )}
             <div className="mt-auto flex flex-wrap gap-2 pt-1">
-              {!paragrafos ? (
+              {paragrafos && (
                 <button
                   type="button"
-                  onClick={() => carregar(texto)}
-                  disabled={!texto.trim()}
+                  onClick={colarOutro}
+                  disabled={carregando}
                   className={BOTAO_SECUNDARIO}
                 >
-                  Carregar manual
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={editarTexto}
-                  disabled={carregando}
-                  className="min-h-11 rounded-md border border-borda bg-superficie px-4 text-sm font-semibold transition-colors hover:bg-fundo disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Editar texto
+                  Colar outro manual
                 </button>
               )}
-              <button
-                type="button"
-                onClick={usarExemplo}
-                disabled={carregando || (ehExemplo && !!paragrafos)}
-                className={paragrafos ? BOTAO_SECUNDARIO : BOTAO_PRIMARIO}
-              >
-                Usar exemplo: prensa hidráulica
-              </button>
+              {!(ehExemplo && paragrafos) && (
+                <button
+                  type="button"
+                  onClick={usarExemplo}
+                  disabled={carregando}
+                  className={BOTAO_SECUNDARIO}
+                >
+                  Usar exemplo: prensa hidráulica
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -376,8 +386,8 @@ export default function Home() {
                       >
                         <IconePasso icone={passo.icone} />
                       </span>
-                      <span className="flex flex-col gap-1.5">
-                        <span className="text-[17px] font-medium leading-snug">{passo.texto}</span>
+                      <span className="flex min-w-0 flex-col gap-1.5">
+                        <span className="break-words text-[17px] font-medium leading-snug">{passo.texto}</span>
                         <span className="flex items-center gap-2.5 text-xs">
                           {passo.fonte && (
                             <span className="rounded bg-fundo px-1.5 py-0.5 font-mono text-texto-suave">
@@ -398,23 +408,16 @@ export default function Home() {
               })}
             </ol>
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-5 px-6 py-12">
-              <div aria-hidden="true" className="flex w-full max-w-sm flex-col gap-2">
-                {[0, 1, 2].map((k) => (
-                  <div key={k} className="opacity-50">
-                    <CartaoFantasma />
-                  </div>
-                ))}
-              </div>
+            <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-10">
               <p className="max-w-xs text-center text-[15px] leading-relaxed text-texto-suave">
-                Os passos simples aparecem aqui, cada um ligado ao trecho do manual de onde saiu.
+                {estado === "vazio" && !temTexto ? "Cole o texto do manual à esquerda para começar." : "A IA vai reescrever o manual em passos curtos."}
               </p>
               <button
                 type="button"
                 onClick={transformar}
-                disabled={estado !== "carregado" || carregando}
+                disabled={!podeTransformar}
                 aria-busy={carregando}
-                className="inline-flex min-h-13 items-center gap-2.5 rounded-md bg-grafite px-6 font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-borda disabled:text-texto-suave"
+                className="inline-flex min-h-14 items-center gap-3 rounded-md bg-grafite px-8 text-lg font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-borda disabled:text-texto-suave"
               >
                 {carregando ? "Transformando…" : "Transformar em instrução"}
                 <Svg className="h-4 w-4">
@@ -444,7 +447,7 @@ export default function Home() {
           <div id="col-operario">
             <CabecalhoColuna n={3} titulo="O que o operário vê" subtitulo="No celular, com voz" />
           </div>
-          <div className="flex flex-1 flex-col gap-5 px-6 pb-5">
+          <div className="flex flex-1 flex-col gap-4 px-6 pb-5 lg:min-h-0 lg:overflow-y-auto">
             {mostrandoQr ? (
               <div className="flex flex-col items-center gap-4">
                 {/* eslint-disable-next-line @next/next/no-img-element -- data URL gerada no navegador */}
@@ -483,7 +486,7 @@ export default function Home() {
                     >
                       <IconePasso icone={passoAtual.icone} className="h-9 w-9" />
                     </span>
-                    <p className="font-display text-center text-2xl font-bold leading-tight">{passoAtual.texto}</p>
+                    <p className="font-display min-w-0 max-w-full break-words text-center text-2xl font-bold leading-tight">{passoAtual.texto}</p>
                     <button
                       type="button"
                       onClick={ouvir}
@@ -516,6 +519,22 @@ export default function Home() {
             </div>
             )}
 
+            <div className="flex flex-col gap-2">
+              {mostrandoQr ? (
+                <button type="button" onClick={voltarPrevia} className={`${BOTAO_SECUNDARIO} min-h-13 w-full`}>
+                  Voltar à prévia
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={aprovar}
+                  disabled={estado !== "gerado" || aprovada}
+                  className="min-h-13 w-full rounded-md bg-grafite font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-borda disabled:text-texto-suave"
+                >
+                  Aprovar e gerar QR Code
+                </button>
+              )}
+            </div>
             {avisoAudio && !mostrandoQr && (
               <p role="status" className="text-center text-sm text-texto-suave">
                 {avisoAudio}
@@ -547,22 +566,6 @@ export default function Home() {
               </div>
             )}
 
-            <div className="mt-auto flex flex-col gap-2">
-              {mostrandoQr ? (
-                <button type="button" onClick={voltarPrevia} className={`${BOTAO_SECUNDARIO} min-h-13 w-full`}>
-                  Voltar à prévia
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={aprovar}
-                  disabled={estado !== "gerado" || aprovada}
-                  className="min-h-13 w-full rounded-md bg-grafite font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-borda disabled:text-texto-suave"
-                >
-                  Aprovar e gerar QR Code
-                </button>
-              )}
-            </div>
           </div>
         </section>
       </div>
