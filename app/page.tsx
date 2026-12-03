@@ -1,6 +1,6 @@
 "use client";
 
-import { Logo } from "@/components/Logo";
+import { Cabecalho } from "@/components/Cabecalho";
 import { DESENHO_POR_ICONE, IconeOnda, IconePasso, Svg, listras } from "@/components/Icones";
 import { useOuvir } from "@/components/useOuvir";
 import QRCode from "qrcode";
@@ -255,10 +255,7 @@ export default function Home() {
 
   return (
     <div className="flex min-h-screen flex-col bg-superficie lg:h-screen">
-      <header className="relative flex h-15 shrink-0 items-center gap-5 bg-grafite px-6 text-white">
-        <Logo />
-        <span aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-1 ${listras}`} />
-        <span aria-hidden="true" className="hidden h-6 w-px bg-white/20 sm:block" />
+      <Cabecalho>
         {estado === "vazio" ? (
           <span className="hidden text-sm font-semibold sm:block">Novo procedimento</span>
         ) : (
@@ -277,7 +274,7 @@ export default function Home() {
         </span>
           </>
         )}
-      </header>
+      </Cabecalho>
 
       <div className="grid flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[38fr_37fr_25fr]">
         {/* 1 · O manual */}
@@ -484,7 +481,6 @@ export default function Home() {
             <div className="mx-auto w-full max-w-[260px] shrink-0 overflow-hidden rounded-[28px] border-[10px] border-grafite bg-superficie">
               {passoAtual ? (
                 <div className="flex aspect-[9/11] flex-col">
-                  <div aria-hidden="true" className={`h-2.5 ${passoAtual.alerta ? listras : ""}`} />
                   <div className="flex flex-1 flex-col items-center gap-4 px-4 pb-4 pt-4">
                     <span
                       className={`grid h-19 w-19 place-items-center rounded-md ${
