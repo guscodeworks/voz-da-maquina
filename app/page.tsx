@@ -1,7 +1,11 @@
 "use client";
 
 import { Logo } from "@/components/Logo";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { DESENHO_POR_ICONE, IconeOnda, IconePasso, Svg, listras } from "@/components/Icones";
+import { useOuvir } from "@/components/useOuvir";
+import QRCode from "qrcode";
+import { compressToEncodedURIComponent } from "lz-string";
+import { useEffect, useRef, useState } from "react";
 import { instrucaoExemplo, manualExemplo } from "./_dados/exemplo";
 import type { Icone, Manual, Passo } from "@/lib/ia";
 
@@ -34,105 +38,6 @@ function CartaoFantasma({ compacto = false }: { compacto?: boolean }) {
   );
 }
 
-const listras =
-  "bg-[repeating-linear-gradient(-45deg,var(--color-grafite)_0_6px,var(--color-sinal)_6px_12px)]";
-
-function Svg({ children, className = "h-5 w-5" }: { children: React.ReactNode; className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className={`shrink-0 ${className}`}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {children}
-    </svg>
-  );
-}
-
-type Desenho = "alerta" | "cadeado" | "energia" | "capacete" | "relogio" | "ferramenta";
-
-/** Traduz o nome vindo do back-end para o desenho exibido. Desconhecido vira alerta. */
-const DESENHO_POR_ICONE: Record<Icone, Desenho> = {
-  travar: "cadeado",
-  desligar: "energia",
-  ligar: "energia",
-  epi: "capacete",
-  verificar: "relogio",
-  limpar: "ferramenta",
-  ferramenta: "ferramenta",
-  atencao: "alerta",
-};
-
-function IconePasso({ icone, className }: { icone?: Icone; className?: string }) {
-  const desenho: Desenho = (icone && DESENHO_POR_ICONE[icone]) ?? "alerta";
-  switch (desenho) {
-    case "cadeado":
-      return (
-        <Svg className={className}>
-          <rect x="5" y="11" width="14" height="10" rx="2" />
-          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-        </Svg>
-      );
-    case "energia":
-      return (
-        <Svg className={className}>
-          <path d="M12 3v9" />
-          <path d="M6.3 7a8 8 0 1 0 11.4 0" />
-        </Svg>
-      );
-    case "capacete":
-      return (
-        <Svg className={className}>
-          <path d="M3 18h18v-2a9 9 0 0 0-18 0v2Z" />
-          <path d="M10 7V5h4v2M12 7v4M2 18h20" />
-        </Svg>
-      );
-    case "ferramenta":
-      return (
-        <Svg className={className}>
-          <path d="m15 12-8.4 8.4a2 2 0 0 1-2.9-2.9L12 9" />
-          <path d="M17.6 15 22 10.6M20.9 11.7l-1.3-1.3c-.6-.6-.9-1.3-.9-2.1v-.9L16.2 5a5.6 5.6 0 0 0-4-1.6H9.6l.9.8a6.2 6.2 0 0 1 2 4.5V10l2 2h1.2c.8 0 1.6.3 2.1.9l1.3 1.3" />
-        </Svg>
-      );
-    case "relogio":
-      return (
-        <Svg className={className}>
-          <circle cx="12" cy="13" r="8" />
-          <path d="M12 13l3-3M10 2h4" />
-        </Svg>
-      );
-    default:
-      return (
-        <Svg className={className}>
-          <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
-          <path d="M12 9v4M12 17h.01" />
-        </Svg>
-      );
-  }
-}
-
-const BARRAS_ONDA = ["M2 10v4", "M6 7v10", "M10 3v18", "M14 7v10", "M18 10v4", "M22 11v2"];
-
-// Com "animando", cada barra pulsa com um atraso diferente (parado se o sistema pedir menos movimento).
-function IconeOnda({ className, animando = false }: { className?: string; animando?: boolean }) {
-  return (
-    <Svg className={className}>
-      {BARRAS_ONDA.map((d, i) => (
-        <path
-          key={d}
-          d={d}
-          className={animando ? "animate-pulse motion-reduce:animate-none" : undefined}
-          style={animando ? { animationDelay: `${i * 150}ms` } : undefined}
-        />
-      ))}
-    </Svg>
-  );
-}
 
 function CabecalhoColuna({ n, titulo, subtitulo }: { n: number; titulo: string; subtitulo: string }) {
   return (
@@ -193,98 +98,53 @@ export default function Home() {
   const [sessaoExemplo, setSessaoExemplo] = useState(false);
   const [resultadoExemplo, setResultadoExemplo] = useState(false);
   const listaManual = useRef<HTMLOListElement>(null);
-  const [audio, setAudio] = useState<"parado" | "carregando" | "tocando">("parado");
-  const [avisoAudio, setAvisoAudio] = useState<string | null>(null);
-  const audiosGerados = useRef(new Map<string, string>()); // texto falado → URL do mp3 já pago
-  const tocador = useRef<HTMLAudioElement | null>(null);
-  const pedidoAudio = useRef(0); // invalida pedidos antigos ao parar ou trocar de passo
+  const [qr, setQr] = useState<{ link: string; imagem: string } | null>(null);
+  const [copiado, setCopiado] = useState<string | null>(null);
 
   const estado: Estado = instrucao ? "gerado" : paragrafos ? "carregado" : "vazio";
   const ehExemplo = texto === manualExemplo;
   const passoAtual = instrucao?.passos[selecionado];
   const exemploIntacto = sessaoExemplo && ehExemplo;
+  const { audio, avisoAudio, ouvir } = useOuvir(passoAtual);
+  const mostrandoQr = aprovada && qr !== null;
 
-  const pararAudio = useCallback(() => {
-    pedidoAudio.current++;
-    tocador.current?.pause();
-    tocador.current = null;
-    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
-    setAudio("parado");
-  }, []);
-
-  // Trocar de passo (ou de instrução) interrompe o que estiver tocando.
-  useEffect(() => {
-    pararAudio();
-    setAvisoAudio(null);
-  }, [passoAtual, pararAudio]);
-
-  async function vozPortugues(): Promise<SpeechSynthesisVoice | undefined> {
-    const achar = () =>
-      window.speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase() === "pt-br");
-    if (window.speechSynthesis.getVoices().length === 0) {
-      await new Promise<void>((ok) => {
-        window.speechSynthesis.addEventListener("voiceschanged", () => ok(), { once: true });
-        setTimeout(ok, 1000);
-      });
-    }
-    return achar();
-  }
-
-  // Reserva: voz do próprio navegador, quando a ElevenLabs falha.
-  async function falarNoNavegador(fala: string, pedido: number) {
-    const voz = "speechSynthesis" in window ? await vozPortugues() : undefined;
-    if (pedido !== pedidoAudio.current) return;
-    if (!voz) {
-      setAvisoAudio("Este aparelho não tem voz em português");
-      setAudio("parado");
-      return;
-    }
-    const frase = new SpeechSynthesisUtterance(fala);
-    frase.lang = "pt-BR";
-    frase.voice = voz;
-    frase.onend = frase.onerror = () => {
-      if (pedido === pedidoAudio.current) setAudio("parado");
-    };
-    window.speechSynthesis.speak(frase);
-    setAudio("tocando");
-  }
-
-  async function ouvir() {
-    if (!passoAtual) return;
-    if (audio !== "parado") {
-      pararAudio();
-      return;
-    }
-    const fala = passoAtual.alerta ? `Atenção. ${passoAtual.texto}` : passoAtual.texto;
-    const pedido = ++pedidoAudio.current;
-    setAvisoAudio(null);
-    setAudio("carregando");
+  async function aprovar() {
+    if (!instrucao) return;
+    const dados = compressToEncodedURIComponent(
+      JSON.stringify({ titulo: instrucao.titulo, passos: instrucao.passos }),
+    );
+    const link = `${window.location.origin}/ver#d=${dados}`;
     try {
-      let url = audiosGerados.current.get(fala);
-      if (!url) {
-        const resposta = await fetch("/api/audio", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ texto: fala }),
-        });
-        if (!resposta.ok) throw new Error(String(resposta.status));
-        url = URL.createObjectURL(await resposta.blob());
-        audiosGerados.current.set(fala, url);
-      }
-      if (pedido !== pedidoAudio.current) return;
-      const som = new Audio(url);
-      tocador.current = som;
-      som.onended = () => {
-        if (pedido === pedidoAudio.current) setAudio("parado");
-      };
-      await som.play();
-      if (pedido === pedidoAudio.current) setAudio("tocando");
+      const imagem = await QRCode.toDataURL(link, {
+        width: 640,
+        margin: 4,
+        errorCorrectionLevel: "M",
+        color: { dark: "#000000", light: "#ffffff" },
+      });
+      setQr({ link, imagem });
+      setCopiado(null);
+      setAprovada(true);
     } catch {
-      if (pedido !== pedidoAudio.current) return;
-      tocador.current = null;
-      await falarNoNavegador(fala, pedido);
+      setErro("Não deu para gerar o QR Code. Tente de novo.");
     }
   }
+
+  function voltarPrevia() {
+    setAprovada(false);
+    setQr(null);
+    setCopiado(null);
+  }
+
+  async function copiarLink() {
+    if (!qr) return;
+    try {
+      await navigator.clipboard.writeText(qr.link);
+      setCopiado("Link copiado.");
+    } catch {
+      setCopiado("Não deu para copiar. Use Abrir tela do trabalhador.");
+    }
+  }
+
 
   // Rola só a coluna do manual até o parágrafo de origem do passo escolhido.
   useEffect(() => {
@@ -585,6 +445,32 @@ export default function Home() {
             <CabecalhoColuna n={3} titulo="O que o operário vê" subtitulo="No celular, com voz" />
           </div>
           <div className="flex flex-1 flex-col gap-5 px-6 pb-5">
+            {mostrandoQr ? (
+              <div className="flex flex-col items-center gap-4">
+                {/* eslint-disable-next-line @next/next/no-img-element -- data URL gerada no navegador */}
+                <img
+                  src={qr.imagem}
+                  alt="QR Code que abre a instrução no celular do trabalhador"
+                  width={320}
+                  height={320}
+                  className="aspect-square w-full max-w-[320px] rounded-md border border-borda bg-white"
+                />
+                <a
+                  href={qr.link}
+                  target="_blank"
+                  rel="noopener"
+                  className="inline-flex min-h-13 w-full items-center justify-center rounded-md bg-grafite font-semibold text-white transition-colors hover:bg-black"
+                >
+                  Abrir tela do trabalhador
+                </a>
+                <button type="button" onClick={copiarLink} className={`${BOTAO_SECUNDARIO} w-full`}>
+                  Copiar link
+                </button>
+                <p role="status" className="min-h-5 text-center text-sm text-texto-suave">
+                  {copiado ?? ""}
+                </p>
+              </div>
+            ) : (
             <div className="mx-auto w-full max-w-[260px] overflow-hidden rounded-[28px] border-[10px] border-grafite bg-superficie">
               {passoAtual ? (
                 <div className="flex aspect-[9/11] flex-col">
@@ -628,8 +514,9 @@ export default function Home() {
                 </div>
               )}
             </div>
+            )}
 
-            {avisoAudio && (
+            {avisoAudio && !mostrandoQr && (
               <p role="status" className="text-center text-sm text-texto-suave">
                 {avisoAudio}
               </p>
@@ -661,17 +548,20 @@ export default function Home() {
             )}
 
             <div className="mt-auto flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => setAprovada(true)}
-                disabled={estado !== "gerado" || aprovada}
-                className="min-h-13 w-full rounded-md bg-grafite font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-borda disabled:text-texto-suave"
-              >
-                Aprovar e gerar QR Code
-              </button>
-              <p role="status" className="text-center text-sm font-semibold text-grafite">
-                {aprovada ? "Instrução aprovada. O QR Code chega na próxima etapa." : ""}
-              </p>
+              {mostrandoQr ? (
+                <button type="button" onClick={voltarPrevia} className={`${BOTAO_SECUNDARIO} min-h-13 w-full`}>
+                  Voltar à prévia
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={aprovar}
+                  disabled={estado !== "gerado" || aprovada}
+                  className="min-h-13 w-full rounded-md bg-grafite font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-borda disabled:text-texto-suave"
+                >
+                  Aprovar e gerar QR Code
+                </button>
+              )}
             </div>
           </div>
         </section>
