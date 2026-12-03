@@ -1,7 +1,7 @@
 "use client";
 
 import { Logo } from "@/components/Logo";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { instrucaoExemplo, manualExemplo } from "./_dados/exemplo";
 import type { Icone, Manual, Passo } from "@/lib/ia";
 
@@ -180,10 +180,31 @@ export default function Home() {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [aprovada, setAprovada] = useState(false);
+  const [sessaoExemplo, setSessaoExemplo] = useState(false);
+  const [resultadoExemplo, setResultadoExemplo] = useState(false);
+  const listaManual = useRef<HTMLOListElement>(null);
 
   const estado: Estado = instrucao ? "gerado" : paragrafos ? "carregado" : "vazio";
   const ehExemplo = texto === manualExemplo;
   const passoAtual = instrucao?.passos[selecionado];
+  const exemploIntacto = sessaoExemplo && ehExemplo;
+
+  // Rola só a coluna do manual até o parágrafo de origem do passo escolhido.
+  useEffect(() => {
+    const lista = listaManual.current;
+    const fonte = passoAtual?.fonte;
+    if (!lista || !fonte || lista.scrollHeight <= lista.clientHeight) return;
+    const alvo = lista.querySelector<HTMLElement>(`[data-paragrafo="${fonte}"]`);
+    if (!alvo) return;
+    const caixa = lista.getBoundingClientRect();
+    const item = alvo.getBoundingClientRect();
+    let delta = 0;
+    if (item.top < caixa.top) delta = item.top - caixa.top;
+    else if (item.bottom > caixa.bottom) delta = Math.min(item.bottom - caixa.bottom, item.top - caixa.top);
+    if (delta === 0) return;
+    const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    lista.scrollBy({ top: delta, behavior: reduzir ? "auto" : "smooth" });
+  }, [passoAtual]);
 
   function carregar(conteudo: string) {
     const lista = dividir(conteudo);
@@ -193,6 +214,7 @@ export default function Home() {
     setInstrucao(null);
     setErro(null);
     setAprovada(false);
+    setResultadoExemplo(false);
   }
 
   function editarTexto() {
@@ -204,13 +226,20 @@ export default function Home() {
 
   function usarExemplo() {
     carregar(manualExemplo);
+    setSessaoExemplo(true);
+  }
+
+  function mostrarInstrucaoExemplo() {
+    setInstrucao(structuredClone(instrucaoExemplo));
+    setSelecionado(0);
+    setResultadoExemplo(true);
   }
 
   function usarInstrucaoExemplo() {
     setTexto(manualExemplo);
     setParagrafos(dividir(manualExemplo));
-    setInstrucao(structuredClone(instrucaoExemplo));
-    setSelecionado(0);
+    setSessaoExemplo(true);
+    mostrarInstrucaoExemplo();
     setErro(null);
     setAprovada(false);
   }
@@ -219,6 +248,13 @@ export default function Home() {
     if (!paragrafos) return;
     setCarregando(true);
     setErro(null);
+    if (exemploIntacto) {
+      // Exemplo pronto: mesmo fluxo visual da IA, sem chamar a rota.
+      await new Promise((ok) => setTimeout(ok, 1500));
+      mostrarInstrucaoExemplo();
+      setCarregando(false);
+      return;
+    }
     try {
       const numerado = paragrafos.map((p) => `[${p.numero}] ${p.corpo}`).join("\n\n");
       const resposta = await fetch("/api/gerar", {
@@ -236,6 +272,7 @@ export default function Home() {
       if (!lida) throw new Error("formato");
       setInstrucao(lida);
       setSelecionado(0);
+      setResultadoExemplo(false);
     } catch {
       setErro("Não deu para transformar o manual agora. Tente de novo em instantes ou veja como fica com o exemplo.");
     } finally {
@@ -284,18 +321,22 @@ export default function Home() {
                 <textarea
                   id="manual"
                   value={texto}
-                  onChange={(e) => setTexto(e.target.value)}
+                  onChange={(e) => {
+                    setTexto(e.target.value);
+                    setSessaoExemplo(false);
+                  }}
                   placeholder={PLACEHOLDER_MANUAL}
                   className="min-h-72 w-full flex-1 resize-y rounded-md border-2 border-dashed border-grafite/60 bg-superficie p-3.5 font-mono text-[13px] leading-relaxed placeholder:text-texto-suave/70"
                 />
               </>
             ) : (
-              <ol className="flex flex-col gap-3 overflow-y-auto font-mono text-[13px] leading-[1.65]">
+              <ol ref={listaManual} className="flex flex-col gap-3 overflow-y-auto font-mono text-[13px] leading-[1.65]">
                 {paragrafos.map((p) => {
                   const ativo = passoAtual?.fonte === p.numero;
                   return (
                     <li
                       key={p.numero}
+                      data-paragrafo={p.numero}
                       aria-current={ativo ? "true" : undefined}
                       className={`flex gap-3 rounded-md border px-3 py-2.5 transition-colors ${
                         ativo ? "border-borda border-l-4 border-l-grafite bg-fundo" : "border-transparent"
@@ -345,8 +386,13 @@ export default function Home() {
           aria-labelledby="col-ia"
           className="flex flex-col border-y border-borda bg-fundo lg:min-h-0 lg:border-x lg:border-y-0"
         >
-          <div id="col-ia" className="border-b border-borda">
+          <div id="col-ia" className="flex items-center justify-between gap-3 border-b border-borda pr-6">
             <CabecalhoColuna n={2} titulo="O que a IA fez" subtitulo="Passos curtos. Clique em um para ver a origem" />
+            {instrucao && resultadoExemplo && (
+              <span className="shrink-0 rounded border border-borda px-2 py-0.5 text-xs font-semibold text-texto-suave">
+                Exemplo pronto
+              </span>
+            )}
           </div>
           {instrucao ? (
             <ol className="flex flex-col gap-2.5 overflow-y-auto p-6 pt-4">
