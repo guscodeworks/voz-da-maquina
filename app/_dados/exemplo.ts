@@ -1,34 +1,22 @@
 import type { Instrucao } from "./tipos";
 
-export const manualExemplo = `PROCEDIMENTO DE BLOQUEIO E ETIQUETAGEM — PRENSA HIDRÁULICA
+export const manualExemplo = `7.3.1 Antes de qualquer intervenção de manutenção, ajuste ou limpeza no conjunto do martelo, o operador deverá proceder à desenergização completa do equipamento, conforme o programa de bloqueio da unidade.
 
-1. Objetivo: garantir que a prensa esteja sem energia antes de qualquer manutenção ou limpeza.
-2. Comunicar aos operadores da área que a prensa será desligada para intervenção.
-3. Desligar a prensa pelo painel de comando, aguardando a parada total do martelo.
-4. Abrir a chave seccionadora geral e aplicar o cadeado pessoal com etiqueta identificada. É proibido compartilhar cadeados.
-5. Aliviar a pressão do sistema hidráulico pela válvula de alívio até o manômetro indicar zero. Risco de esmagamento por energia residual.
-6. Apoiar o martelo sobre os calços de segurança.
-7. Testar o acionamento no painel para confirmar que a máquina não liga.
-8. Ao final, retirar ferramentas, conferir que ninguém está na área de risco e só então remover o próprio cadeado.`;
+7.3.2 Posicionar a chave seccionadora geral (Q1) em 0/OFF e aplicar dispositivo de bloqueio individual com etiqueta de identificação do responsável, vedado o uso de dispositivo compartilhado.
+
+7.3.3 Proceder à despressurização do circuito hidráulico por meio da válvula de alívio (V3), aguardando a indicação de pressão residual nula no manômetro M2 antes do prosseguimento.
+
+7.3.4 Verificar a ausência de energia potencial gravitacional no martelo, com aplicação de calço de segurança conforme item 4.2.6.`;
 
 export const instrucaoExemplo: Instrucao = {
-  titulo: "Bloquear a prensa hidráulica antes da manutenção",
+  titulo: "Bloqueio para manutenção",
   passos: [
-    { texto: "Avise as pessoas da área que a prensa vai ser desligada.", alerta: false },
-    { texto: "Desligue a prensa no painel e espere o martelo parar totalmente.", alerta: false },
-    {
-      texto: "Desligue a chave geral e coloque o SEU cadeado com etiqueta. Nunca use o cadeado de outra pessoa.",
-      alerta: true,
-    },
-    {
-      texto: "Abra a válvula de alívio até o manômetro mostrar zero. Com pressão, o martelo pode descer e esmagar.",
-      alerta: true,
-    },
-    { texto: "Apoie o martelo nos calços de segurança.", alerta: false },
-    { texto: "Aperte o botão de ligar para conferir que a máquina não liga.", alerta: false },
-    {
-      texto: "No fim, recolha as ferramentas e confira que ninguém está na área antes de tirar o seu cadeado.",
-      alerta: true,
-    },
+    { texto: "Avise a equipe que a prensa vai parar para manutenção.", alerta: false, fonte: 1, icone: "atencao" },
+    { texto: "Desligue a chave geral e coloque o seu cadeado com etiqueta.", alerta: true, fonte: 2, icone: "desligar" },
+    { texto: "Use só o seu cadeado. Nunca divida com um colega.", alerta: true, fonte: 2, icone: "travar" },
+    { texto: "Abra a válvula V3 para tirar a pressão.", alerta: false, fonte: 3, icone: "ferramenta" },
+    { texto: "Espere o relógio M2 marcar zero.", alerta: false, fonte: 3, icone: "verificar" },
+    { texto: "Coloque o calço embaixo do martelo antes de mexer.", alerta: true, fonte: 4, icone: "ferramenta" },
   ],
+  faltas: ["O manual não explica como religar a máquina."],
 };

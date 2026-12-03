@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
-import { Nunito } from "next/font/google";
-import Link from "next/link";
-import { Logo } from "@/components/Logo";
+import { Archivo, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 
-const nunito = Nunito({
-  variable: "--font-nunito",
+const archivo = Archivo({
+  variable: "--font-archivo",
   subsets: ["latin"],
+});
+
+const plexMono = IBM_Plex_Mono({
+  variable: "--font-plex-mono",
+  subsets: ["latin"],
+  weight: ["400", "600"],
 });
 
 export const metadata: Metadata = {
@@ -17,17 +21,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${nunito.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">
-        <header className="border-b border-texto/10 bg-superficie">
-          <div className="mx-auto flex h-16 max-w-5xl items-center px-4">
-            <Link href="/" aria-label="Voz da Máquina — início" className="rounded-md">
-              <Logo />
-            </Link>
-          </div>
-        </header>
-        <main className="flex-1">{children}</main>
-      </body>
+    <html lang="pt-BR" className={`${archivo.variable} ${plexMono.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }
