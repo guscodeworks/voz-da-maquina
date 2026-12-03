@@ -262,7 +262,7 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ texto: numerado }),
       });
-      if (resposta.status === 504) {
+      if (resposta.status === 504 || resposta.status === 503) {
         const corpo = await resposta.json().catch(() => null);
         setErro(corpo?.erro ?? "A IA demorou demais. Tente de novo ou use o exemplo.");
         return;
