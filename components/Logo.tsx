@@ -18,7 +18,7 @@ export function Logo({ fundo = "escuro" }: { fundo?: "escuro" | "claro" }) {
         className="h-7 w-auto shrink-0"
       />
       <span
-        className={`font-display text-xl font-extrabold uppercase tracking-wide ${claro ? "text-grafite" : "text-white"}`}
+        className={`text-xl font-extrabold tracking-[-0.02em] ${claro ? "text-grafite" : "text-white"}`}
       >
         Voz da Máquina
       </span>

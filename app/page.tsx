@@ -46,7 +46,7 @@ function CabecalhoColuna({ n, titulo, subtitulo }: { n: number; titulo: string; 
         {n}
       </span>
       <div>
-        <h2 className="font-display text-xl font-bold uppercase leading-tight tracking-wide">{titulo}</h2>
+        <h2 className="text-xl font-extrabold leading-tight tracking-[-0.02em]">{titulo}</h2>
         <p className="text-[13px] text-texto-suave">{subtitulo}</p>
       </div>
     </div>
@@ -262,7 +262,7 @@ export default function Home() {
           <span className="truncate font-semibold">{instrucao?.titulo ?? instrucaoExemplo.titulo}</span>
         </nav>
         <span
-          className={`rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${
+          className={`rounded px-2 py-0.5 text-xs font-semibold ${
             aprovada ? "bg-white text-grafite" : "border border-white/40 text-white"
           }`}
         >
@@ -293,7 +293,7 @@ export default function Home() {
                   }}
                   placeholder={PLACEHOLDER_MANUAL}
                   aria-describedby="manual-contagem"
-                  className="min-h-72 w-full min-w-0 flex-1 resize-y rounded-md border-2 border-dashed border-grafite/60 bg-superficie p-3.5 font-mono text-[13px] leading-relaxed placeholder:text-texto-suave/70"
+                  className="min-h-72 w-full min-w-0 flex-1 resize-y rounded-md border-2 border-dashed border-grafite/60 bg-superficie p-3.5 font-mono text-[13px] leading-[1.6] placeholder:text-texto-suave/70"
                 />
                 <p
                   id="manual-contagem"
@@ -304,7 +304,7 @@ export default function Home() {
                 </p>
               </>
             ) : (
-              <ol ref={listaManual} className="flex flex-col gap-3 overflow-y-auto font-mono text-[13px] leading-[1.65]">
+              <ol ref={listaManual} className="flex flex-col gap-3 overflow-y-auto font-mono text-[13px] leading-[1.6]">
                 {paragrafos.map((p) => {
                   const ativo = passoAtual?.fonte === p.numero;
                   return (
@@ -387,10 +387,10 @@ export default function Home() {
                         <IconePasso icone={passo.icone} />
                       </span>
                       <span className="flex min-w-0 flex-col gap-1.5">
-                        <span className="break-words text-[17px] font-medium leading-snug">{passo.texto}</span>
+                        <span className="break-words text-[17px] font-semibold leading-snug">{passo.texto}</span>
                         <span className="flex items-center gap-2.5 text-xs">
                           {passo.fonte && (
-                            <span className="rounded bg-fundo px-1.5 py-0.5 font-mono text-texto-suave">
+                            <span className="rounded bg-fundo px-1.5 py-0.5 text-texto-suave">
                               de §{passo.fonte}
                             </span>
                           )}
@@ -486,7 +486,7 @@ export default function Home() {
                     >
                       <IconePasso icone={passoAtual.icone} className="h-9 w-9" />
                     </span>
-                    <p className="font-display min-w-0 max-w-full break-words text-center text-2xl font-bold leading-tight">{passoAtual.texto}</p>
+                    <p className="min-w-0 max-w-full break-words text-center text-2xl font-extrabold leading-tight tracking-[-0.02em]">{passoAtual.texto}</p>
                     <button
                       type="button"
                       onClick={ouvir}
