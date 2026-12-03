@@ -84,7 +84,7 @@ export default function Ver() {
           <span className="grid h-20 w-20 place-items-center rounded-md bg-sinal text-texto-sinal">
             <IconePasso icone="atencao" className="h-10 w-10" />
           </span>
-          <h1 className="text-2xl font-semibold leading-snug">Instrução não encontrada.</h1>
+          <h1 className="text-2xl font-extrabold leading-snug tracking-[-0.02em]">Instrução não encontrada.</h1>
           <p className="text-xl leading-snug">Escaneie o QR Code da máquina de novo.</p>
         </main>
       ) : concluido ? (
@@ -94,7 +94,7 @@ export default function Ver() {
               <path d="M5 12.5 10 17.5 19 7" />
             </Svg>
           </span>
-          <h1 className="text-3xl font-semibold leading-tight">Concluído</h1>
+          <h1 className="text-3xl font-extrabold leading-tight tracking-[-0.02em]">Concluído</h1>
           <p className="text-xl leading-snug">Você seguiu os {total} passos.</p>
           <button
             type="button"
@@ -134,12 +134,12 @@ export default function Ver() {
                   <IconePasso icone={passo.icone} className="h-18 w-18" />
                 </span>
                 {passo.alerta && (
-                  <p className="flex items-center gap-2 text-xl font-semibold uppercase tracking-wide">
+                  <p className="flex items-center gap-2 text-xl font-semibold">
                     <span aria-hidden="true" className={`h-4 w-7 rounded ${listras}`} />
                     Atenção
                   </p>
                 )}
-                <h1 className="text-center text-[28px] font-semibold leading-snug">{passo.texto}</h1>
+                <h1 className="text-center text-[28px] font-extrabold leading-snug tracking-[-0.02em]">{passo.texto}</h1>
               </div>
 
               <div className="mt-auto flex flex-col gap-3">
